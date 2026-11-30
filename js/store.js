@@ -488,7 +488,7 @@
 
   const FUNNEL_SETTINGS_KEY = 'legion_funnel_settings';
   const DEFAULT_FUNNEL_SETTINGS = {
-    sg_steps: 100,
+    sg_steps: 3,
     public_steps: 10
   };
 
@@ -498,7 +498,7 @@
       if (data) {
         const parsed = JSON.parse(data);
         return {
-          sg_steps: (parsed.sg_steps === 1 || parsed.sg_steps === '1') ? 1 : 100,
+          sg_steps: (parsed.sg_steps === 1 || parsed.sg_steps === '1') ? 1 : 3,
           public_steps: (parsed.public_steps === 1 || parsed.public_steps === '1') ? 1 : 10
         };
       }
@@ -509,7 +509,7 @@
   function saveFunnelSettings(settings) {
     if (!settings) return DEFAULT_FUNNEL_SETTINGS;
     const finalSettings = {
-      sg_steps: (settings.sg_steps === 1 || settings.sg_steps === '1') ? 1 : 100,
+      sg_steps: (settings.sg_steps === 1 || settings.sg_steps === '1') ? 1 : 3,
       public_steps: (settings.public_steps === 1 || settings.public_steps === '1') ? 1 : 10
     };
     try {

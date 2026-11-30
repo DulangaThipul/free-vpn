@@ -183,17 +183,11 @@
   }, true);
 
 
-  // Step Quotas configuration (Grand Total: exactly 100 Ad Interactions in Standard Mode)
+  // Step Quotas configuration (Grand Total: exactly 3 Ad Interactions in Standard Mode)
   const DEFAULT_STEP_QUOTAS = {
-    1: 10,
-    2: 10,
-    3: 10,
-    4: 10,
-    5: 15, // Mid-Boss Milestone
-    6: 10,
-    7: 10,
-    8: 10,
-    9: 15  // Final Boss Milestone
+    1: 1,
+    2: 1,
+    3: 1
   };
   // Default Hardcoded ISP Packages (Immediate Zero-Latency Fallback)
   const DEFAULT_PACKAGES = [
@@ -406,13 +400,13 @@
   }
 
   let STEP_QUOTAS = { ...DEFAULT_STEP_QUOTAS };
-  let TOTAL_ADS_REQUIRED = 100;
+  let TOTAL_ADS_REQUIRED = 3;
 
   // Application State
   const state = {
     currentStep: 1,
     stepsCompleted: 0,
-    sgSteps: 100,
+    sgSteps: 3,
     publicSteps: 10,
     isCooldown: false,
     cooldownInterval: null,
@@ -422,17 +416,11 @@
     turnstileCompleted: false,
     // Active Ad Tracking for Anti-Tab-Skipping & Dwell Time Enforcement
     pendingAd: null, // { stepNumber, adOpenedAt, failed: false }
-    // Real-time click counter for each of the 9 steps
+    // Real-time click counter for each of the 3 steps
     stepClicks: {
       1: 0,
       2: 0,
-      3: 0,
-      4: 0,
-      5: 0,
-      6: 0,
-      7: 0,
-      8: 0,
-      9: 0
+      3: 0
     }
   };
 
@@ -501,7 +489,7 @@
       if (typeof data.currentStep === 'number' && data.currentStep > 0) {
         state.currentStep = data.currentStep;
       } else {
-        state.currentStep = Math.min(9, (state.stepsCompleted || 0) + 1);
+        state.currentStep = Math.min(3, (state.stepsCompleted || 0) + 1);
       }
 
       if (data.turnstileCompleted) {
@@ -514,15 +502,15 @@
         state.claimedSession = data.claimedSession;
       }
 
-      // Refresh UI for all 9 steps
+      // Refresh UI for all 3 steps
       const lang = (window.LegionI18n && window.LegionI18n.getLanguage()) || 'en';
-      for (let i = 1; i <= 9; i++) {
+      for (let i = 1; i <= 3; i++) {
         if (i <= state.stepsCompleted) {
           updateStepUI(i, true);
         } else if (i === state.stepsCompleted + 1) {
           unlockStep(i);
           const clicks = state.stepClicks[i] || 0;
-          const quota = STEP_QUOTAS[i] || 10;
+          const quota = STEP_QUOTAS[i] || 1;
           const btn = dom[`stepBtn${i}`];
           const statusEl = dom[`stepStatus${i}`];
           if (btn) {
@@ -1101,9 +1089,9 @@
       return (state.stepsCompleted >= 1 || (state.stepClicks && state.stepClicks[1] >= 1)) ? 1 : 0;
     }
     let total = 0;
-    for (let i = 1; i <= 9; i++) {
+    for (let i = 1; i <= 3; i++) {
       if (state.stepsCompleted >= i) {
-        total += (STEP_QUOTAS[i] || 10);
+        total += (STEP_QUOTAS[i] || 1);
       } else if (state.currentStep === i) {
         total += (state.stepClicks[i] || 0);
       }
@@ -1120,7 +1108,7 @@
     if (dom.progressText) {
       const label = (TOTAL_ADS_REQUIRED === 1) 
         ? `${totalDone}/1 Ad (${percent}%)` 
-        : `${totalDone}/100 Ads (${percent}%)`;
+        : `${totalDone}/3 Ads (${percent}%)`;
       dom.progressText.textContent = label;
     }
   }
@@ -1138,7 +1126,7 @@
         modeBadge.textContent = "⚡ Instant 1-Step Unlock";
         modeBadge.className = "ad-slot-badge mb-1 inline-block bg-amber-500/20 text-amber-300 border-amber-500/40";
       } else {
-        modeBadge.textContent = "Dedicated Singapore Uplink";
+        modeBadge.textContent = "Dedicated Singapore Uplink (3 Ads)";
         modeBadge.className = "ad-slot-badge mb-1 inline-block";
       }
     }
@@ -1147,13 +1135,13 @@
       if (isInstant) {
         modeDesc.innerHTML = `<span class="text-amber-400 font-bold">⚡ Instant Unlock Active:</span> Complete Step 1 below (1 Ad) to instantly claim your 30-day Singapore VPN credentials!`;
       } else {
-        modeDesc.textContent = "🛡️ Watch sponsor ads sequentially by clicking the step buttons below.";
+        modeDesc.textContent = "🛡️ Watch 3 sponsor ads sequentially by clicking the step buttons below (1 ad per step).";
       }
     }
 
     // Step 1 Button text and quota update
     if (dom.stepBtn1 && !state.stepsCompleted) {
-      const quota = STEP_QUOTAS[1] || (isInstant ? 1 : 10);
+      const quota = STEP_QUOTAS[1] || 1;
       const clicks = (state.stepClicks && state.stepClicks[1]) || 0;
       const btnText = lang === 'si'
         ? `Ad එක Verify කරන්න (${clicks}/${quota})`
@@ -1161,8 +1149,8 @@
       dom.stepBtn1.innerHTML = `<span>${btnText}</span>`;
     }
 
-    // Steps 2-9 visual bypass indicator if Instant mode is active
-    for (let s = 2; s <= 9; s++) {
+    // Steps 2-3 visual bypass indicator if Instant mode is active
+    for (let s = 2; s <= 3; s++) {
       const card = dom[`stepCard${s}`];
       const statusEl = dom[`stepStatus${s}`];
       const btn = dom[`stepBtn${s}`];
@@ -1185,14 +1173,14 @@
   }
 
   function applyFunnelSettings(sgSteps, publicSteps) {
-    state.sgSteps = (sgSteps === 1) ? 1 : 100;
+    state.sgSteps = (sgSteps === 1) ? 1 : 3;
     state.publicSteps = (publicSteps === 1) ? 1 : 10;
 
     if (state.sgSteps === 1) {
       TOTAL_ADS_REQUIRED = 1;
-      STEP_QUOTAS = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 1 };
+      STEP_QUOTAS = { 1: 1, 2: 1, 3: 1 };
     } else {
-      TOTAL_ADS_REQUIRED = 100;
+      TOTAL_ADS_REQUIRED = 3;
       STEP_QUOTAS = { ...DEFAULT_STEP_QUOTAS };
     }
 
@@ -1216,7 +1204,7 @@
       });
       if (res.ok) {
         const data = await res.json();
-        const sgSteps = (data.sg_steps === 1) ? 1 : 100;
+        const sgSteps = (data.sg_steps === 1) ? 1 : 3;
         const publicSteps = (data.public_steps === 1) ? 1 : 10;
         if (window.LegionStore && window.LegionStore.saveFunnelSettings) {
           window.LegionStore.saveFunnelSettings({ sg_steps: sgSteps, public_steps: publicSteps });
@@ -1625,7 +1613,7 @@
         });
 
         if (newClicks >= quota) {
-          state.stepsCompleted = (state.sgSteps === 1) ? 9 : stepNumber;
+          state.stepsCompleted = (state.sgSteps === 1) ? 3 : stepNumber;
           updateStepUI(stepNumber, true);
           updateOverallProgress();
           saveVerificationProgress();
@@ -1636,10 +1624,10 @@
             progressSummary: (state.sgSteps === 1) ? "1/1 Ad Complete (Instant Unlock)" : `Step ${stepNumber} Complete (${quota}/${quota} Ads)`
           });
 
-          if (state.sgSteps === 1 || stepNumber >= 9) {
+          if (state.sgSteps === 1 || stepNumber >= 3) {
             const finalToastMsg = lang === 'si'
-              ? ((state.sgSteps === 1) ? "🎉 1-Step Instant Verification සාර්ථකයි! Trojan Credentials සාදමින්..." : "🎉 පියවර 9 සහ Ads 100 සම්පූර්ණයි! Trojan Credentials සාදමින්...")
-              : ((state.sgSteps === 1) ? "🎉 Instant 1-Step Verification Complete! Fetching Trojan Credentials..." : "🎉 All 9 Steps & 100 Ads Verified! Fetching Trojan Credentials...");
+              ? ((state.sgSteps === 1) ? "🎉 1-Step Instant Verification සාර්ථකයි! Trojan Credentials සාදමින්..." : "🎉 පියවර 3 සහ Ads 3 සම්පූර්ණයි! Trojan Credentials සාදමින්...")
+              : ((state.sgSteps === 1) ? "🎉 Instant 1-Step Verification Complete! Fetching Trojan Credentials..." : "🎉 All 3 Steps & 3 Ads Verified! Fetching Trojan Credentials...");
             showToast(finalToastMsg, "success");
             fetchSecureVPNConfig();
           } else {
@@ -1672,14 +1660,14 @@
           statusEl.innerHTML = statusText;
         }
 
-        if (stepNumber === 9 && !state.turnstileCompleted && newClicks === 1) {
+        if (stepNumber === 3 && !state.turnstileCompleted && newClicks === 1) {
           showTurnstileModal();
         }
       }
     };
   }
 
-  // --- Step 9 Cloudflare Turnstile Modal Interstitial ---
+  // --- Step 3 Cloudflare Turnstile Modal Interstitial ---
   function showTurnstileModal() {
     if (!dom.turnstileModal) return;
 
@@ -1922,7 +1910,7 @@
           body: JSON.stringify({
             email: userEmail,
             action: 'Node Claim',
-            steps: state.stepsCompleted || (state.sgSteps === 1 ? 1 : 9)
+            steps: state.stepsCompleted || (state.sgSteps === 1 ? 1 : 3)
           })
         }).catch(() => {});
       }
@@ -1933,7 +1921,7 @@
       event: 'node_claimed',
       packageId: pkgKey,
       protocol: protocol,
-      totalAdsVerified: 100
+      totalAdsVerified: (state.sgSteps === 1 ? 1 : 3)
     });
     renderCelebratoryCompletionModal(masterConfig, protocol, pkgKey);
     triggerCelebrationConfetti();
@@ -2065,7 +2053,7 @@ INSTRUCTIONS:
     triggerMobileHaptic();
   }
 
-  // --- Reset Funnel Helper (9 Steps) ---
+  // --- Reset Funnel Helper (3 Steps) ---
   function resetFunnel() {
     state.currentStep = 1;
     state.stepsCompleted = 0;
@@ -2076,17 +2064,17 @@ INSTRUCTIONS:
       state.cooldownInterval = null;
     }
 
-    for (let k = 1; k <= 9; k++) {
+    for (let k = 1; k <= 3; k++) {
       state.stepClicks[k] = 0;
     }
     updateOverallProgress();
 
-    for (let i = 1; i <= 9; i++) {
+    for (let i = 1; i <= 3; i++) {
       const card = dom[`stepCard${i}`];
       const btn = dom[`stepBtn${i}`];
       const statusEl = dom[`stepStatus${i}`];
       const lang = (window.LegionI18n && window.LegionI18n.getLanguage()) || 'en';
-      const quota = STEP_QUOTAS[i] || 10;
+      const quota = STEP_QUOTAS[i] || 1;
 
       if (i === 1) {
         if (card) {
@@ -2685,8 +2673,8 @@ INSTRUCTIONS:
       console.warn('Package URL parameter init warning:', e);
     }
 
-    // Attach unified 9-step click handlers (Immediate synchronous direct link trigger!)
-    for (let i = 1; i <= 9; i++) {
+    // Attach unified 3-step click handlers (Immediate synchronous direct link trigger!)
+    for (let i = 1; i <= 3; i++) {
       const btn = dom[`stepBtn${i}`];
       if (btn) {
         btn.addEventListener('click', (e) => {

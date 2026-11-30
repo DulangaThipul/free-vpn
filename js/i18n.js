@@ -39,17 +39,17 @@
       disclaimer_title: "⚠️ STRICT NOTICE: NO INBOX SUPPORT FOR FREE VPN",
       disclaimer_desc: "Please DO NOT send messages or inquiries to our WhatsApp or Telegram Inbox regarding Free VPN issues. We provide ABSOLUTELY ZERO troubleshooting or maintenance for free servers. Direct personal support is strictly reserved for paid Premium Package users.",
 
-      // 9 Steps 100-Ad Reward Funnel
-      step1_title: "Singapore Routing (10 Ads)",
+      // 3 Steps 3-Ad Reward Funnel
+      step1_title: "Singapore Routing (1 Ad)",
       step1_desc: "Connect to Singapore SG-01 VPS gateway and reserve session slot.",
-      step1_btn: "Click to Verify Ad (0/10)",
+      step1_btn: "Click to Verify Ad (1 Ad)",
       
-      step2_title: "Bandwidth Allocation (10 Ads)",
-      step2_desc: "Allocate dedicated 1Gbps uplink speed for your session.",
+      step2_title: "Bandwidth & Encryption (1 Ad)",
+      step2_desc: "Allocate dedicated 1Gbps uplink speed and generate TLS encryption cipher.",
       step2_btn: "Unlock in Step 1",
       
-      step3_title: "Trojan Key Pair (10 Ads)",
-      step3_desc: "Generate 256-bit Trojan encryption credentials for ISP bypass.",
+      step3_title: "★ Final Step: Security & Config (1 Ad)",
+      step3_desc: "Complete Cloudflare Turnstile challenge & unlock dedicated Trojan configs.",
       step3_btn: "Unlock in Step 2",
 
       step4_title: "DNS Leak Protection (10 Ads)",
@@ -162,17 +162,17 @@
       disclaimer_title: "⚠️ STRICT NOTICE: NO INBOX SUPPORT FOR FREE VPN",
       disclaimer_desc: "Please DO NOT send messages or inquiries to our WhatsApp or Telegram inbox regarding Free VPN issues. We provide ABSOLUTELY ZERO troubleshooting or maintenance for free servers. Direct personal support is strictly reserved for paid Premium Package users.",
 
-      // 9 Steps 100-Ad Reward Funnel
-      step1_title: "සිංගප්පූරු Routing (Ads 10)",
+      // 3 Steps 3-Ad Reward Funnel
+      step1_title: "සිංගප්පූරු Routing (Ad 1)",
       step1_desc: "Singapore SG-01 VPS එකට සම්බන්ධ වී ඔබගේ session slot එක වෙන් කරගන්න.",
-      step1_btn: "Ad එක Verify කරන්න (0/10)",
+      step1_btn: "Ad එක Verify කරන්න (Ad 1)",
       
-      step2_title: "Bandwidth වෙන් කිරීම (Ads 10)",
+      step2_title: "Bandwidth සහ Encryption (Ad 1)",
       step2_desc: "ඔබගේ session එක සඳහා 1Gbps අධිවේගී Uplink Bandwidth වෙන් කරගන්න.",
       step2_btn: "පළමු පියවරෙන් Unlock වේ",
 
-      step3_title: "Trojan Key Pair (Ads 10)",
-      step3_desc: "256-bit ආරක්ෂිත Trojan Encryption Keys සාදා ගන්න.",
+      step3_title: "★ අවසන් පියවර: Security & Config (Ad 1)",
+      step3_desc: "Cloudflare Turnstile ආරක්ෂණ පරීක්ෂාව සම්පූර්ණ කර Trojan VPN එක Unlock කරගන්න.",
       step3_btn: "දෙවන පියවරෙන් Unlock වේ",
 
       step4_title: "DNS Leak & Security Shield (Ads 10)",

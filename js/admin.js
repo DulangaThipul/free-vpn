@@ -1236,7 +1236,7 @@
         sgBadge.textContent = "⚡ Instant (1 Ad)";
         sgBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono";
       } else {
-        sgBadge.textContent = "100 Ads (Standard)";
+        sgBadge.textContent = "3 Ads (Standard)";
         sgBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-800 text-emerald-400 font-mono";
       }
     }
@@ -1244,7 +1244,7 @@
       if (currentSg === 1) {
         sgExplainer.innerHTML = `<span class="text-amber-400 font-semibold">⚡ Instant Bypass Active:</span> Users watch only 1 sponsor ad, hitting 100% instantly to release Singapore Master Node.`;
       } else {
-        sgExplainer.textContent = "Current mode: Users must watch 100 sponsor ads across 9 sequential steps (Standard monetization).";
+        sgExplainer.textContent = "Current mode: Users must watch 3 sponsor ads across 3 sequential steps (1 ad per step).";
       }
     }
 
@@ -1270,7 +1270,7 @@
     // 1. Initial render from local cache
     const cached = (window.LegionStore && window.LegionStore.getFunnelSettings)
       ? window.LegionStore.getFunnelSettings()
-      : { sg_steps: 100, public_steps: 10 };
+      : { sg_steps: 3, public_steps: 10 };
     updateFunnelUI(cached.sg_steps, cached.public_steps);
 
     // 2. Sync live from Cloudflare Worker & MongoDB Atlas
@@ -1284,7 +1284,7 @@
       });
       if (res.ok) {
         const data = await res.json();
-        const sgSteps = (data.sg_steps === 1) ? 1 : 100;
+        const sgSteps = (data.sg_steps === 1) ? 1 : 3;
         const publicSteps = (data.public_steps === 1) ? 1 : 10;
         if (window.LegionStore && window.LegionStore.saveFunnelSettings) {
           window.LegionStore.saveFunnelSettings({ sg_steps: sgSteps, public_steps: publicSteps });
@@ -1309,7 +1309,7 @@
     const btn = document.getElementById('btn-save-funnel-settings');
     const statusEl = document.getElementById('funnel-save-status');
 
-    const sgSteps = selectSg ? parseInt(selectSg.value, 10) : 100;
+    const sgSteps = selectSg ? parseInt(selectSg.value, 10) : 3;
     const publicSteps = selectPublic ? parseInt(selectPublic.value, 10) : 10;
 
     // Save locally
