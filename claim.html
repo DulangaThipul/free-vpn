@@ -215,7 +215,7 @@
       </div>
     </div>
 
-    <!-- 4. 6-STEP CLAIM FUNNEL FOR THIS PACKAGE -->
+    <!-- 4. 3-STEP CLAIM FUNNEL FOR THIS PACKAGE -->
     <section id="claim-section" class="w-full">
       
       <!-- SPONSORED VERIFICATION BADGE -->
@@ -254,8 +254,8 @@
           </div>
         </div>
 
-        <!-- 10 Steps Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- 3-Step Verification Grid (3 Steps, 3 Ads Total) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
           
           <!-- STEP 1 -->
           <div id="step-card-1" class="m3-surface-2 p-5 rounded-3xl border border-emerald-900/40 relative flex flex-col justify-between transition-all">
@@ -264,7 +264,7 @@
                 <span class="w-8 h-8 rounded-2xl bg-neon/10 border border-neon/30 text-neon font-bold flex items-center justify-center text-sm">1</span>
                 <div id="step-status-1" class="text-xs text-zinc-500" data-i18n="step_pending">Pending</div>
               </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step1_title">Singapore Routing</h3>
+              <h3 class="text-base font-bold text-white mb-1" data-i18n="step1_title">Singapore Routing (1 Ad)</h3>
               <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step1_desc">
                 Connect to Singapore SG-01 VPS gateway and reserve session slot.
               </p>
@@ -281,9 +281,9 @@
                 <span class="w-8 h-8 rounded-2xl bg-surface-300 border border-zinc-700 text-zinc-400 font-bold flex items-center justify-center text-sm">2</span>
                 <div id="step-status-2" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
               </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step2_title">Bandwidth Allocation</h3>
+              <h3 class="text-base font-bold text-white mb-1" data-i18n="step2_title">Bandwidth & Encryption (1 Ad)</h3>
               <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step2_desc">
-                Allocate dedicated 1Gbps uplink speed for your session.
+                Allocate dedicated 1Gbps uplink speed and generate TLS encryption cipher.
               </p>
             </div>
             <button id="step-btn-2" disabled class="w-full py-3 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
@@ -291,132 +291,37 @@
             </button>
           </div>
 
-          <!-- STEP 3 -->
+          <!-- STEP 3 (FINAL BOSS / RELEASE CONFIG) -->
           <div id="step-card-3" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
             <div>
               <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-surface-300 border border-zinc-700 text-zinc-400 font-bold flex items-center justify-center text-sm">3</span>
+                <span class="w-8 h-8 rounded-2xl bg-neon/20 border border-neon/50 text-neon font-bold flex items-center justify-center text-sm">3</span>
                 <div id="step-status-3" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
               </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step3_title">Trojan Key Pair</h3>
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-neon/20 border border-neon/50 text-neon uppercase tracking-wider">👑 FINAL STEP (1 AD)</span>
+              </div>
+              <h3 class="text-base font-bold text-white mb-1" data-i18n="step3_title">★ Final Step: Security & Config (1 Ad)</h3>
               <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step3_desc">
-                Generate 256-bit Trojan encryption credentials for ISP bypass.
+                Complete Cloudflare Turnstile human security verification to authorize and release your 30-day Singapore VPN credentials.
               </p>
             </div>
-            <button id="step-btn-3" disabled class="w-full py-3 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
+            <button id="step-btn-3" disabled class="w-full py-3.5 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
               <span data-i18n="step3_btn">Unlock in Step 2</span>
             </button>
           </div>
 
-          <!-- STEP 4 -->
-          <div id="step-card-4" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-surface-300 border border-zinc-700 text-zinc-400 font-bold flex items-center justify-center text-sm">4</span>
-                <div id="step-status-4" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
-              </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step4_title">DNS Leak Protection</h3>
-              <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step4_desc">
-                Activate stealth tunneling & Singapore DNS resolver.
-              </p>
-            </div>
-            <button id="step-btn-4" disabled class="w-full py-3 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
-              <span data-i18n="step4_btn">Unlock in Step 3</span>
-            </button>
-          </div>
+        </div> <!-- End of 3-Step Grid -->
 
-          <!-- STEP 5 CARD (MID-BOSS MILESTONE - 15 ADS) -->
-          <div id="step-card-5" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold flex items-center justify-center text-sm">5</span>
-                <div id="step-status-5" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
-              </div>
-              <div class="flex items-center gap-1.5 mb-1.5">
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/50 text-amber-300 uppercase tracking-wider">⚡ MID-BOSS MILESTONE (15 ADS)</span>
-              </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step5_title">★ Mid-Boss: TLS Obfuscation (15 Ads)</h3>
-              <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step5_desc">
-                Apply anti-censorship camouflage for bypass on strict ISPs.
-              </p>
-            </div>
-            <button id="step-btn-5" disabled class="w-full py-3.5 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
-              <span data-i18n="step5_btn">Unlock in Step 4</span>
-            </button>
-          </div>
-
-          <!-- STEP 6 -->
-          <div id="step-card-6" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-surface-300 border border-zinc-700 text-zinc-400 font-bold flex items-center justify-center text-sm">6</span>
-                <div id="step-status-6" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
-              </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step6_title">Anti-DDoS Relay (10 Ads)</h3>
-              <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step6_desc">
-                Route traffic through Singapore DDoS-shielded reverse proxies.
-              </p>
-            </div>
-            <button id="step-btn-6" disabled class="w-full py-3.5 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
-              <span data-i18n="step6_btn">Unlock in Step 5</span>
-            </button>
-          </div>
-
-          <!-- STEP 7 -->
-          <div id="step-card-7" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-surface-300 border border-zinc-700 text-zinc-400 font-bold flex items-center justify-center text-sm">7</span>
-                <div id="step-status-7" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
-              </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step7_title">VLESS Transport (10 Ads)</h3>
-              <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step7_desc">
-                Generate WebSocket & gRPC transport failover protocols.
-              </p>
-            </div>
-            <button id="step-btn-7" disabled class="w-full py-3.5 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
-              <span data-i18n="step7_btn">Unlock in Step 6</span>
-            </button>
-          </div>
-
-          <!-- STEP 8 -->
-          <div id="step-card-8" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-surface-300 border border-zinc-700 text-zinc-400 font-bold flex items-center justify-center text-sm">8</span>
-                <div id="step-status-8" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
-              </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step8_title">Route Optimization (10 Ads)</h3>
-              <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step8_desc">
-                Calibrate low-latency routing and packet integrity filters.
-              </p>
-            </div>
-            <button id="step-btn-8" disabled class="w-full py-3.5 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
-              <span data-i18n="step8_btn">Unlock in Step 7</span>
-            </button>
-          </div>
-
-          <!-- STEP 9 (FINAL BOSS MILESTONE - 15 ADS + CLOUDFLARE TURNSTILE SCAN) -->
-          <div id="step-card-9" class="m3-surface-2 p-5 rounded-3xl border border-emerald-950 opacity-40 pointer-events-none relative flex flex-col justify-between transition-all">
-            <div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="w-8 h-8 rounded-2xl bg-neon/20 border border-neon/50 text-neon font-bold flex items-center justify-center text-sm">9</span>
-                <div id="step-status-9" class="text-xs text-zinc-600" data-i18n="step_locked">Locked</div>
-              </div>
-              <div class="flex items-center gap-1.5 mb-1.5">
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-neon/20 border border-neon/50 text-neon uppercase tracking-wider">👑 FINAL BOSS (15 ADS)</span>
-              </div>
-              <h3 class="text-base font-bold text-white mb-1" data-i18n="step9_title">★ Final Boss: Security & Config (15 Ads)</h3>
-              <p class="text-xs text-zinc-400 mb-5 leading-relaxed" data-i18n="step9_desc">
-                Complete Cloudflare Turnstile security scan to authorize release of Trojan config.
-              </p>
-            </div>
-            <button id="step-btn-9" disabled class="w-full py-3.5 rounded-2xl bg-zinc-800 text-zinc-400 font-bold text-xs tracking-wide flex items-center justify-center gap-2 cursor-not-allowed">
-              <span data-i18n="step9_btn">Unlock in Step 8</span>
-            </button>
-          </div>
-
-        </div> <!-- End of 9-Step Grid -->
+        <!-- Legacy Steps 4-9 Elements (Kept hidden for full backwards compatibility) -->
+        <div id="legacy-steps-container" class="hidden">
+          <div id="step-card-4"><div id="step-status-4"></div><button id="step-btn-4"></button></div>
+          <div id="step-card-5"><div id="step-status-5"></div><button id="step-btn-5"></button></div>
+          <div id="step-card-6"><div id="step-status-6"></div><button id="step-btn-6"></button></div>
+          <div id="step-card-7"><div id="step-status-7"></div><button id="step-btn-7"></button></div>
+          <div id="step-card-8"><div id="step-status-8"></div><button id="step-btn-8"></button></div>
+          <div id="step-card-9"><div id="step-status-9"></div><button id="step-btn-9"></button></div>
+        </div>
 
         <!-- MIDDLE SPONSORED BANNER CONTAINER (ADSTERRA 300x250) -->
         <div class="w-full max-w-[340px] sm:max-w-[360px] mx-auto my-6">
@@ -732,7 +637,7 @@
       </div>
 
       <p class="text-[11px] text-zinc-500 mt-4">
-        Step 9 verification unlocks your final Cloudflare Worker Trojan credentials.
+        Step 3 verification unlocks your final Cloudflare Worker Trojan credentials.
       </p>
     </div>
   </div>
