@@ -19,6 +19,37 @@
   // State
   let packages = [];
   let users = [];
+  let funnelInitialized = false;
+
+  function normalizeSgSteps(val) {
+    return (val === 1 || val === '1') ? 1 : 3;
+  }
+
+  function normalizePublicSteps(val) {
+    return (val === 1 || val === '1') ? 1 : 10;
+  }
+
+  function getSelectedFunnelSteps() {
+    const selectSg = document.getElementById('select-sg-steps');
+    const selectPublic = document.getElementById('select-public-steps');
+    return {
+      sg_steps: normalizeSgSteps(selectSg ? parseInt(selectSg.value, 10) : 3),
+      public_steps: normalizePublicSteps(selectPublic ? parseInt(selectPublic.value, 10) : 10)
+    };
+  }
+
+  function buildGlobalSettingsDualPayload(extraFields) {
+    const payload = {
+      pin: DEFAULT_PIN,
+      ...extraFields
+    };
+    if (funnelInitialized) {
+      const funnel = getSelectedFunnelSteps();
+      if (payload.sg_steps === undefined) payload.sg_steps = funnel.sg_steps;
+      if (payload.public_steps === undefined) payload.public_steps = funnel.public_steps;
+    }
+    return payload;
+  }
 
   // DOM Elements
   const loginView = document.getElementById('admin-login-view');
@@ -267,17 +298,14 @@
         })
       });
 
-      // Dual-push to global-settings doc
+      // Dual-push to global-settings doc (preserving current funnel steps)
       await fetch(`${apiBase}/api/free/admin/global-settings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-pin': DEFAULT_PIN
         },
-        body: JSON.stringify({
-          pin: DEFAULT_PIN,
-          packages: pkgs
-        })
+        body: JSON.stringify(buildGlobalSettingsDualPayload({ packages: pkgs }))
       }).catch(() => {});
 
       const data = await res.json().catch(() => ({}));
@@ -315,8 +343,11 @@
             updateMasterProtocolDisplay(masterCfg);
           }
 
-          // Funnel UI
-          updateFunnelUI(settings.sg_steps, settings.public_steps);
+          // Funnel UI (normalized so legacy values like 100 map cleanly to 3)
+          const sgNorm = normalizeSgSteps(settings.sg_steps);
+          const pubNorm = normalizePublicSteps(settings.public_steps);
+          funnelInitialized = true;
+          updateFunnelUI(sgNorm, pubNorm);
 
           // Public Servers
           renderPublicServers();
@@ -733,17 +764,14 @@
         })
       });
 
-      // Also ensure global-settings doc gets updated
+      // Also ensure global-settings doc gets updated (preserving funnel steps)
       await fetch(`${apiBase}/api/free/admin/global-settings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-pin': DEFAULT_PIN
         },
-        body: JSON.stringify({
-          pin: DEFAULT_PIN,
-          public_servers: servers
-        })
+        body: JSON.stringify(buildGlobalSettingsDualPayload({ public_servers: servers }))
       }).catch(() => {});
 
       if (res.ok) {
@@ -1011,17 +1039,14 @@
         })
       });
 
-      // Also ensure global-settings doc gets updated
+      // Also ensure global-settings doc gets updated (preserving funnel steps)
       await fetch(`${apiBase}/api/free/admin/global-settings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-pin': DEFAULT_PIN
         },
-        body: JSON.stringify({
-          pin: DEFAULT_PIN,
-          modal_settings: ms
-        })
+        body: JSON.stringify(buildGlobalSettingsDualPayload({ modal_settings: ms }))
       }).catch(() => {});
 
       const data = await res.json().catch(() => ({}));
@@ -1164,17 +1189,14 @@
         })
       });
 
-      // Dual-push to global-settings doc
+      // Dual-push to global-settings doc (preserving current funnel steps)
       await fetch(`${apiBase}/api/free/admin/global-settings`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-pin': DEFAULT_PIN
         },
-        body: JSON.stringify({
-          pin: DEFAULT_PIN,
-          master_config: val
-        })
+        body: JSON.stringify(buildGlobalSettingsDualPayload({ master_config: val }))
       }).catch(() => {});
 
       const resJson = await response.json();
@@ -1222,14 +1244,14 @@
     const publicExplainer = document.getElementById('public-steps-explainer');
 
     if (selectSg && sgSteps !== undefined) {
-      selectSg.value = String(sgSteps);
+      selectSg.value = String(normalizeSgSteps(sgSteps));
     }
     if (selectPublic && publicSteps !== undefined) {
-      selectPublic.value = String(publicSteps);
+      selectPublic.value = String(normalizePublicSteps(publicSteps));
     }
 
-    const currentSg = selectSg ? parseInt(selectSg.value, 10) : sgSteps;
-    const currentPublic = selectPublic ? parseInt(selectPublic.value, 10) : publicSteps;
+    const currentSg = normalizeSgSteps(selectSg ? parseInt(selectSg.value, 10) : sgSteps);
+    const currentPublic = normalizePublicSteps(selectPublic ? parseInt(selectPublic.value, 10) : publicSteps);
 
     if (sgBadge) {
       if (currentSg === 1) {
@@ -1284,8 +1306,9 @@
       });
       if (res.ok) {
         const data = await res.json();
-        const sgSteps = (data.sg_steps === 1) ? 1 : 3;
-        const publicSteps = (data.public_steps === 1) ? 1 : 10;
+        const sgSteps = normalizeSgSteps(data.sg_steps);
+        const publicSteps = normalizePublicSteps(data.public_steps);
+        funnelInitialized = true;
         if (window.LegionStore && window.LegionStore.saveFunnelSettings) {
           window.LegionStore.saveFunnelSettings({ sg_steps: sgSteps, public_steps: publicSteps });
         }
@@ -1309,8 +1332,9 @@
     const btn = document.getElementById('btn-save-funnel-settings');
     const statusEl = document.getElementById('funnel-save-status');
 
-    const sgSteps = selectSg ? parseInt(selectSg.value, 10) : 3;
-    const publicSteps = selectPublic ? parseInt(selectPublic.value, 10) : 10;
+    const sgSteps = normalizeSgSteps(selectSg ? parseInt(selectSg.value, 10) : 3);
+    const publicSteps = normalizePublicSteps(selectPublic ? parseInt(selectPublic.value, 10) : 10);
+    funnelInitialized = true;
 
     // Save locally
     if (window.LegionStore && window.LegionStore.saveFunnelSettings) {
@@ -1326,35 +1350,44 @@
 
     try {
       const apiBase = getApiBaseUrl();
-      const response = await fetch(`${apiBase}/api/free/admin/config`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-pin': DEFAULT_PIN
-        },
-        body: JSON.stringify({
-          pin: DEFAULT_PIN,
-          sg_steps: sgSteps,
-          public_steps: publicSteps
+      const [response, globalRes] = await Promise.all([
+        fetch(`${apiBase}/api/free/admin/config`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': DEFAULT_PIN
+          },
+          body: JSON.stringify({
+            pin: DEFAULT_PIN,
+            sg_steps: sgSteps,
+            public_steps: publicSteps
+          })
+        }),
+        fetch(`${apiBase}/api/free/admin/global-settings`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': DEFAULT_PIN
+          },
+          body: JSON.stringify({
+            pin: DEFAULT_PIN,
+            sg_steps: sgSteps,
+            public_steps: publicSteps
+          })
         })
-      });
+      ]);
 
-      // Dual-push to global-settings doc
-      await fetch(`${apiBase}/api/free/admin/global-settings`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-pin': DEFAULT_PIN
-        },
-        body: JSON.stringify({
-          pin: DEFAULT_PIN,
-          sg_steps: sgSteps,
-          public_steps: publicSteps
-        })
-      }).catch(() => {});
+      const resJson = await response.json().catch(() => ({}));
+      const globalJson = await globalRes.json().catch(() => ({}));
 
-      const resJson = await response.json();
-      if (response.ok && resJson.success) {
+      if (response.ok && resJson.success && globalRes.ok && globalJson.success) {
+        const persistedSg = (globalJson.settings && globalJson.settings.sg_steps !== undefined)
+          ? globalJson.settings.sg_steps
+          : resJson.sg_steps;
+        if (sgSteps === 3 && persistedSg === 1) {
+          throw new Error("Cloudflare Worker is running an outdated script that forces 1-Step mode. Please deploy the updated cloudflare-worker.js to Cloudflare Workers.");
+        }
+
         if (btn) {
           btn.innerHTML = `<span>✓ Saved to MongoDB!</span>`;
           btn.classList.add('bg-emerald-400');
@@ -1368,8 +1401,9 @@
           statusEl.textContent = "✓ Funnel settings saved to MongoDB Atlas!";
           setTimeout(() => { if (statusEl) statusEl.textContent = ""; }, 3500);
         }
+        showAdminToast(`Funnel mode set to ${sgSteps === 1 ? 'Instant (1 Ad)' : 'Standard (3 Steps / 3 Ads)'}`, "success");
       } else {
-        throw new Error(resJson.message || `HTTP ${response.status}`);
+        throw new Error(resJson.message || globalJson.message || `HTTP ${response.status}`);
       }
     } catch (err) {
       console.error("Save funnel settings failed:", err);
@@ -1381,21 +1415,13 @@
         }, 3000);
       }
       if (statusEl) statusEl.textContent = `Saved locally (DB: ${err.message})`;
-      alert(`⚠️ Funnel settings saved locally, but MongoDB Atlas update failed:\n${err.message}`);
+      alert(`⚠️ Funnel settings saved locally, but remote sync reported:\n${err.message}`);
     }
   }
 
   // Event Listeners
   document.addEventListener('DOMContentLoaded', () => {
     checkAuth();
-    
-    // Additional Loaders
-    loadGlobalSettingsFromBackend();
-    loadPublicServers();
-    loadModalSettings();
-    renderUsers();
-    loadMasterConfig();
-    loadFunnelSettings();
 
     // Master Config Event Listeners
     const masterTextarea = document.getElementById('admin-master-vpn-config');

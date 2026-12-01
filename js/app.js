@@ -435,10 +435,19 @@
   // --- BULLETPROOF PROGRESS PERSISTENCE & TELEMETRY PIPELINE ---
   const PROGRESS_STORAGE_KEY = 'legion_verification_progress';
 
+  function normalizePkgId(raw) {
+    if (!raw) return '';
+    if (window.LegionStore && window.LegionStore.normalizePackageKey) {
+      return window.LegionStore.normalizePackageKey(raw);
+    }
+    return String(raw).toLowerCase().replace(/^pkg_/, '').trim();
+  }
+
   function saveVerificationProgress() {
     try {
       const user = window.LegionAuth ? window.LegionAuth.getUser() : null;
       const dataToSave = {
+        funnelSchemaV3: true,
         currentStep: state.currentStep,
         stepsCompleted: state.stepsCompleted,
         stepClicks: state.stepClicks,
@@ -455,14 +464,30 @@
     }
   }
 
-  function restoreVerificationProgress() {
+  function restoreVerificationProgress(options = {}) {
+    const { openModalOnComplete = false } = options;
     try {
       const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
       if (!raw) return false;
       const data = JSON.parse(raw);
       if (!data) return false;
 
-      // Restore package if stored
+      // Expire sessions older than 12 hours
+      const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+      if (data.timestamp && (Date.now() - data.timestamp > TWELVE_HOURS_MS)) {
+        localStorage.removeItem(PROGRESS_STORAGE_KEY);
+        return false;
+      }
+
+      // Check if URL requested a different package than the cached completed package
+      const currentPkgNorm = normalizePkgId(state.selectedPackage && (state.selectedPackage.id || state.selectedPackage.key));
+      const savedPkgNorm = normalizePkgId(data.selectedPackage && (data.selectedPackage.id || data.selectedPackage.key));
+      const urlPkgParam = new URLSearchParams(window.location.search).get('pkg');
+      if (urlPkgParam && currentPkgNorm && savedPkgNorm && currentPkgNorm !== savedPkgNorm) {
+        return false;
+      }
+
+      // Restore package only if state doesn't already have one from URL
       if (data.selectedPackage && (!state.selectedPackage || !state.selectedPackage.id)) {
         state.selectedPackage = data.selectedPackage;
         const titleEl = document.getElementById('claim-pkg-title');
@@ -482,12 +507,12 @@
 
       // Restore completed steps
       if (typeof data.stepsCompleted === 'number' && data.stepsCompleted > 0) {
-        state.stepsCompleted = data.stepsCompleted;
+        state.stepsCompleted = Math.min(3, data.stepsCompleted);
       }
 
       // Restore current step
       if (typeof data.currentStep === 'number' && data.currentStep > 0) {
-        state.currentStep = data.currentStep;
+        state.currentStep = Math.min(3, data.currentStep);
       } else {
         state.currentStep = Math.min(3, (state.stepsCompleted || 0) + 1);
       }
@@ -529,6 +554,16 @@
       }
 
       updateOverallProgress();
+
+      // If verification is already complete on claim.html, ALWAYS surface the config (inline card + optional modal)
+      const isCompleteNow = (state.sgSteps === 1 && state.stepsCompleted >= 1) || (state.stepsCompleted >= 3);
+      if (isCompleteNow && document.getElementById('claim-funnel-card')) {
+        deliverMasterVPNConfig({
+          suppressTelemetry: true,
+          openModal: openModalOnComplete
+        });
+      }
+
       return true;
     } catch (err) {
       console.warn("Could not restore verification progress:", err);
@@ -660,8 +695,10 @@
         }
       }
 
-      // 2. Synchronize progress
-      restoreVerificationProgress();
+      // 2. Synchronize progress (only when no active countdown timer is ticking)
+      if (!activeAdSession) {
+        restoreVerificationProgress({ openModalOnComplete: false });
+      }
     }
 
     window.addEventListener('blur', () => {
@@ -1053,6 +1090,15 @@
             ? window.LegionStore.getPackageById(pkgId)
             : pkgs.find(p => p.id === pkgId);
           if (pkg) {
+            const prevNorm = normalizePkgId(state.selectedPackage && (state.selectedPackage.id || state.selectedPackage.key));
+            const nextNorm = normalizePkgId(pkg.id || pkg.key);
+            if (prevNorm && nextNorm && prevNorm !== nextNorm) {
+              state.currentStep = 1;
+              state.stepsCompleted = 0;
+              state.stepClicks = { 1: 0, 2: 0, 3: 0 };
+              state.vpnConfig = null;
+              state.turnstileCompleted = false;
+            }
             state.selectedPackage = pkg;
             saveVerificationProgress();
             sendTelemetryLog({ event: 'package_selected', packageId: pkg.id, packageTitle: pkg.title });
@@ -1149,9 +1195,8 @@
       dom.stepBtn1.innerHTML = `<span>${btnText}</span>`;
     }
 
-    // Steps 2-3 visual bypass indicator if Instant mode is active
+    // Steps 2-3 visual bypass indicator if Instant mode is active, otherwise normal locked labels
     for (let s = 2; s <= 3; s++) {
-      const card = dom[`stepCard${s}`];
       const statusEl = dom[`stepStatus${s}`];
       const btn = dom[`stepBtn${s}`];
 
@@ -1161,6 +1206,13 @@
         }
         if (btn && !state.stepsCompleted) {
           btn.innerHTML = `<span>⚡ Unlocked in Step 1</span>`;
+        }
+      } else if (state.stepsCompleted < s - 1) {
+        if (statusEl) {
+          statusEl.innerHTML = `<span>${lang === 'si' ? 'අගුළු දමා ඇත' : 'Locked'}</span>`;
+        }
+        if (btn) {
+          btn.innerHTML = `<span>${lang === 'si' ? `${s-1} වන පියවරෙන් Unlock වේ` : `Unlock in Step ${s-1}`}</span>`;
         }
       }
     }
@@ -1173,8 +1225,8 @@
   }
 
   function applyFunnelSettings(sgSteps, publicSteps) {
-    state.sgSteps = (sgSteps === 1) ? 1 : 3;
-    state.publicSteps = (publicSteps === 1) ? 1 : 10;
+    state.sgSteps = (sgSteps === 1 || sgSteps === '1') ? 1 : 3;
+    state.publicSteps = (publicSteps === 1 || publicSteps === '1') ? 1 : 10;
 
     if (state.sgSteps === 1) {
       TOTAL_ADS_REQUIRED = 1;
@@ -1204,8 +1256,8 @@
       });
       if (res.ok) {
         const data = await res.json();
-        const sgSteps = (data.sg_steps === 1) ? 1 : 3;
-        const publicSteps = (data.public_steps === 1) ? 1 : 10;
+        const sgSteps = (data.sg_steps === 1 || data.sg_steps === '1') ? 1 : 3;
+        const publicSteps = (data.public_steps === 1 || data.public_steps === '1') ? 1 : 10;
         if (window.LegionStore && window.LegionStore.saveFunnelSettings) {
           window.LegionStore.saveFunnelSettings({ sg_steps: sgSteps, public_steps: publicSteps });
         }
@@ -1577,7 +1629,16 @@
         clearInterval(adCountdownInterval);
         adCountdownInterval = null;
         if (!document.hidden && activeAdSession) {
-          completeAdSessionIfEligible();
+          const elapsedNow = (Date.now() - activeAdSession.startTime) / 1000;
+          if (elapsedNow >= 4.8) {
+            completeAdSessionIfEligible();
+          } else {
+            setTimeout(() => {
+              if (!document.hidden && activeAdSession) {
+                completeAdSessionIfEligible();
+              }
+            }, Math.max(50, Math.ceil((4.85 - elapsedNow) * 1000)));
+          }
         }
       }
     }, 1000);
@@ -1614,7 +1675,13 @@
 
         if (newClicks >= quota) {
           state.stepsCompleted = (state.sgSteps === 1) ? 3 : stepNumber;
-          updateStepUI(stepNumber, true);
+          if (state.sgSteps === 1) {
+            for (let s = 1; s <= 3; s++) {
+              updateStepUI(s, true);
+            }
+          } else {
+            updateStepUI(stepNumber, true);
+          }
           updateOverallProgress();
           saveVerificationProgress();
           sendTelemetryLog({
@@ -1629,7 +1696,7 @@
               ? ((state.sgSteps === 1) ? "🎉 1-Step Instant Verification සාර්ථකයි! Trojan Credentials සාදමින්..." : "🎉 පියවර 3 සහ Ads 3 සම්පූර්ණයි! Trojan Credentials සාදමින්...")
               : ((state.sgSteps === 1) ? "🎉 Instant 1-Step Verification Complete! Fetching Trojan Credentials..." : "🎉 All 3 Steps & 3 Ads Verified! Fetching Trojan Credentials...");
             showToast(finalToastMsg, "success");
-            fetchSecureVPNConfig();
+            deliverMasterVPNConfig({ openModal: true });
           } else {
             unlockStep(stepNumber + 1);
             const toastMsg = lang === 'si'
@@ -1841,8 +1908,20 @@
     return "https://freevpn.dulangathipul.workers.dev";
   }
 
-  // --- Single Master VPN Config Delivery (Connected to MongoDB Atlas) ---
-  async function deliverMasterVPNConfig(preferredPkgId) {
+  // --- Single Master VPN Config Delivery (Connected to MongoDB Atlas / KV) ---
+  async function deliverMasterVPNConfig(preferredPkgIdOrOptions) {
+    let preferredPkgId = null;
+    let suppressTelemetry = false;
+    let openModal = true;
+
+    if (preferredPkgIdOrOptions && typeof preferredPkgIdOrOptions === 'object') {
+      preferredPkgId = preferredPkgIdOrOptions.preferredPkgId || null;
+      suppressTelemetry = !!preferredPkgIdOrOptions.suppressTelemetry;
+      if (preferredPkgIdOrOptions.openModal === false) openModal = false;
+    } else if (typeof preferredPkgIdOrOptions === 'string') {
+      preferredPkgId = preferredPkgIdOrOptions;
+    }
+
     // 1. Identify selected package ID (from argument, state, public state, or URL)
     const rawPkgId = preferredPkgId || 
                      (state.selectedPackage && (state.selectedPackage.id || state.selectedPackage.key)) || 
@@ -1858,13 +1937,27 @@
       : '';
     let protocol = detectProtocol(masterConfig);
 
-    // 2. Fetch tailored credentials from MongoDB Atlas / Worker API: GET /api/free/config?pkg=<pkgKey>
+    // 1b. Render immediate cached/fallback config into the inline unlocked box so UI is NEVER blank while fetching
+    const immediatePreview = masterConfig
+      ? ((window.LegionStore && window.LegionStore.injectPackageSni)
+          ? window.LegionStore.injectPackageSni(masterConfig, pkgKey)
+          : masterConfig)
+      : '';
+    if (immediatePreview) {
+      populateUnlockedConfigUI(immediatePreview, detectProtocol(immediatePreview), pkgKey, false);
+    }
+
+    // 2. Fetch tailored credentials from Worker API with strict 4s timeout (never hangs)
     try {
       const apiBase = getApiBaseUrl();
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timerId = controller ? setTimeout(() => controller.abort(), 4000) : null;
       const response = await fetch(`${apiBase}/api/free/config?pkg=${encodeURIComponent(pkgKey)}`, {
         method: 'GET',
-        headers: { 'Accept': 'application/json' }
+        headers: { 'Accept': 'application/json' },
+        signal: controller ? controller.signal : undefined
       });
+      if (timerId) clearTimeout(timerId);
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.config) {
@@ -1876,7 +1969,7 @@
         }
       }
     } catch (err) {
-      console.warn("MongoDB Atlas fetch fallback to local cache:", err);
+      console.warn("Config fetch fallback to local cache:", err);
     }
 
     if (!masterConfig) {
@@ -1898,38 +1991,70 @@
       package_id: pkgKey
     };
 
-    // Send background user claim telemetry
-    try {
-      const user = window.LegionAuth ? window.LegionAuth.getUser() : null;
-      const userEmail = (user ? user.email : state.userEmail || '').trim().toLowerCase();
-      if (userEmail) {
-        const apiBase = getApiBaseUrl();
-        fetch(`${apiBase}/api/telemetry/user-login`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: userEmail,
-            action: 'Node Claim',
-            steps: state.stepsCompleted || (state.sgSteps === 1 ? 1 : 3)
-          })
-        }).catch(() => {});
-      }
-    } catch (e) {}
+    if (!suppressTelemetry) {
+      // Send background user claim telemetry
+      try {
+        const user = window.LegionAuth ? window.LegionAuth.getUser() : null;
+        const userEmail = (user ? user.email : state.userEmail || '').trim().toLowerCase();
+        if (userEmail) {
+          const apiBase = getApiBaseUrl();
+          fetch(`${apiBase}/api/telemetry/user-login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: userEmail,
+              action: 'Node Claim',
+              steps: state.stepsCompleted || (state.sgSteps === 1 ? 1 : 3)
+            })
+          }).catch(() => {});
+        }
+      } catch (e) {}
 
-    saveVerificationProgress();
-    sendTelemetryLog({
-      event: 'node_claimed',
-      packageId: pkgKey,
-      protocol: protocol,
-      totalAdsVerified: (state.sgSteps === 1 ? 1 : 3)
-    });
-    renderCelebratoryCompletionModal(masterConfig, protocol, pkgKey);
-    triggerCelebrationConfetti();
+      saveVerificationProgress();
+      sendTelemetryLog({
+        event: 'node_claimed',
+        packageId: pkgKey,
+        protocol: protocol,
+        totalAdsVerified: (state.sgSteps === 1 ? 1 : 3)
+      });
+    } else {
+      saveVerificationProgress();
+    }
+
+    populateUnlockedConfigUI(masterConfig, protocol, pkgKey, openModal);
+    if (openModal) {
+      triggerCelebrationConfetti();
+    }
   }
 
   // Backwards compatibility wrapper
   async function fetchSecureVPNConfig() {
-    await deliverMasterVPNConfig();
+    await deliverMasterVPNConfig({ openModal: true });
+  }
+
+  function populateUnlockedConfigUI(rawConfig, protocol, packageKey, openModal = true) {
+    const map = (window.LegionStore && window.LegionStore.ISP_SNI_MAP) || {};
+    const normKey = (window.LegionStore && window.LegionStore.normalizePackageKey)
+      ? window.LegionStore.normalizePackageKey(packageKey)
+      : packageKey;
+    const pkgInfo = map[normKey];
+    const pkgDisplayName = (pkgInfo && pkgInfo.name) || (state.selectedPackage && state.selectedPackage.title) || 'Singapore Master Node';
+
+    // Always populate & show inline unlocked card inside claim.html
+    const inlineCard = document.getElementById('unlocked-config-card');
+    const inlineInput = document.getElementById('inline-vpn-config-raw');
+    const inlineProto = document.getElementById('inline-vpn-protocol-badge');
+    const inlinePkg = document.getElementById('inline-vpn-package-label');
+    if (inlineCard) {
+      inlineCard.classList.remove('hidden');
+    }
+    if (inlineInput) inlineInput.value = rawConfig;
+    if (inlineProto) inlineProto.textContent = protocol;
+    if (inlinePkg) inlinePkg.textContent = pkgDisplayName;
+
+    if (openModal) {
+      renderCelebratoryCompletionModal(rawConfig, protocol, packageKey);
+    }
   }
 
   // --- Celebratory Completion Modal Renderer ---
@@ -2006,9 +2131,20 @@
       modalBox.classList.add('neon-pulse-glow');
     }
 
-    // Reveal modal
+    // Ensure blocking lower-priority overlays aren't covering the config modal
+    if (dom.adRulesModal) {
+      dom.adRulesModal.classList.add('hidden');
+      dom.adRulesModal.classList.remove('flex');
+    }
+    if (dom.turnstileModal) {
+      dom.turnstileModal.classList.add('hidden');
+      dom.turnstileModal.classList.remove('flex');
+    }
+
+    // Reveal modal unambiguously
     configModal.classList.remove('hidden');
     configModal.classList.add('flex');
+    configModal.style.display = 'flex';
   }
 
   // --- Download Trojan Configuration as .txt file ---
@@ -2059,6 +2195,7 @@ INSTRUCTIONS:
     state.stepsCompleted = 0;
     state.isCooldown = false;
     state.pendingAd = null;
+    state.vpnConfig = null;
     if (state.cooldownInterval) {
       clearInterval(state.cooldownInterval);
       state.cooldownInterval = null;
@@ -2067,6 +2204,12 @@ INSTRUCTIONS:
     for (let k = 1; k <= 3; k++) {
       state.stepClicks[k] = 0;
     }
+
+    const inlineCard = document.getElementById('unlocked-config-card');
+    if (inlineCard) {
+      inlineCard.classList.add('hidden');
+    }
+
     updateOverallProgress();
 
     for (let i = 1; i <= 3; i++) {
@@ -2100,6 +2243,9 @@ INSTRUCTIONS:
         if (statusEl) statusEl.innerHTML = `<span class="text-zinc-600">${lang === 'si' ? 'අගුළු දමා ඇත' : 'Locked'}</span>`;
       }
     }
+
+    try { localStorage.removeItem(PROGRESS_STORAGE_KEY); } catch (e) {}
+    updateClaimPageFunnelUI();
   }
 
   // --- Dynamic Render of Public Servers (index.html only) ---
@@ -2571,7 +2717,7 @@ INSTRUCTIONS:
   }
 
   function setupCopyButtons() {
-    // Master 1-Click Copy Button
+    // Master 1-Click Copy Button (Modal)
     const masterCopyBtn = document.getElementById('btn-copy-master-config');
     if (masterCopyBtn) {
       masterCopyBtn.addEventListener('click', (e) => {
@@ -2579,8 +2725,47 @@ INSTRUCTIONS:
         const rawInput = document.getElementById('vpn-master-config-raw');
         const text = (rawInput && rawInput.value)
           ? rawInput.value
-          : (window.LegionStore && window.LegionStore.getMasterConfig ? window.LegionStore.getMasterConfig() : '');
+          : (state.vpnConfig && state.vpnConfig.master_config) || (window.LegionStore && window.LegionStore.getMasterConfig ? window.LegionStore.getMasterConfig() : '');
         copyTextToClipboard(text, masterCopyBtn);
+      }, { capture: true });
+    }
+
+    // Inline Copy Button inside Unlocked Config Card
+    const inlineCopyBtn = document.getElementById('btn-inline-copy-config');
+    if (inlineCopyBtn) {
+      inlineCopyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const inlineInput = document.getElementById('inline-vpn-config-raw');
+        const text = (inlineInput && inlineInput.value)
+          ? inlineInput.value
+          : (state.vpnConfig && state.vpnConfig.master_config) || '';
+        copyTextToClipboard(text, inlineCopyBtn);
+      }, { capture: true });
+    }
+
+    // Open Config Modal from Inline Unlocked Card
+    const openModalBtn = document.getElementById('btn-open-config-modal');
+    if (openModalBtn) {
+      openModalBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const inlineInput = document.getElementById('inline-vpn-config-raw');
+        const cfg = (state.vpnConfig && state.vpnConfig.master_config) || (inlineInput && inlineInput.value) || '';
+        if (cfg) {
+          const pkgId = (state.selectedPackage && state.selectedPackage.id) || (state.vpnConfig && state.vpnConfig.package_id) || 'dialog_social';
+          renderCelebratoryCompletionModal(cfg, detectProtocol(cfg), pkgId);
+        } else {
+          deliverMasterVPNConfig({ suppressTelemetry: true, openModal: true });
+        }
+      }, { capture: true });
+    }
+
+    // Reset & Re-verify Button inside Inline Unlocked Card
+    const resetFunnelBtn = document.getElementById('btn-reset-funnel');
+    if (resetFunnelBtn) {
+      resetFunnelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        resetFunnel();
+        showToast("Steps reset! You can complete verification again.", "info");
       }, { capture: true });
     }
 
@@ -2624,18 +2809,7 @@ INSTRUCTIONS:
     try { renderPublicServersGrid(); } catch (e) { console.error('renderPublicServersGrid:', e); }
     try { renderPackages(); } catch (e) { console.error('renderPackages:', e); }
 
-    // Background Async Sync Operations
-    try { syncGlobalSettings(); } catch (e) { console.warn('syncGlobalSettings:', e); }
-    try { syncFunnelSettings(); } catch (e) { console.warn('syncFunnelSettings:', e); }
-    try { syncPublicServers(); } catch (e) { console.warn('syncPublicServers:', e); }
-    try { syncModalSettings(); } catch (e) { console.warn('syncModalSettings:', e); }
-    try { initPublicServerModal(); } catch (e) { console.warn('initPublicServerModal:', e); }
-    try { setupCopyButtons(); } catch (e) { console.warn('setupCopyButtons:', e); }
-    try { updateOverallProgress(); } catch (e) { console.warn('updateOverallProgress:', e); }
-    try { restoreVerificationProgress(); } catch (e) { console.warn('restoreVerificationProgress:', e); }
-    try { sendTelemetryLog({ event: 'page_view', path: window.location.pathname }); } catch (e) {}
-
-    // Parse ?pkg= from URL if present (e.g., on claim.html)
+    // 1. Parse ?pkg= from URL FIRST (before restoring progress, so package mismatches don't lock out new claims!)
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const initialPkgId = urlParams.get('pkg');
@@ -2647,6 +2821,15 @@ INSTRUCTIONS:
           state.selectedPackage = foundPkg;
         }
       }
+    } catch (e) {
+      console.warn('Package URL parameter init warning:', e);
+    }
+
+    // 2. Restore saved progress (and surface config card + modal if current package is already verified)
+    try { restoreVerificationProgress({ openModalOnComplete: true }); } catch (e) { console.warn('restoreVerificationProgress:', e); }
+
+    // 3. Fallback to first package if neither URL nor restored state had a selectedPackage
+    try {
       if (!state.selectedPackage) {
         const allPkgs = (window.LegionStore && window.LegionStore.getPackages)
           ? window.LegionStore.getPackages()
@@ -2656,8 +2839,7 @@ INSTRUCTIONS:
           state.selectedPackage = normPkgs[0];
         }
       }
-      
-      // If on claim page, update the package banner immediately
+
       if (state.selectedPackage) {
         const titleEl = document.getElementById('claim-pkg-title');
         const descEl = document.getElementById('claim-pkg-desc');
@@ -2670,8 +2852,18 @@ INSTRUCTIONS:
         if (simEl) simEl.textContent = '📶 ' + (state.selectedPackage.simType || 'Mobile Sim');
       }
     } catch (e) {
-      console.warn('Package URL parameter init warning:', e);
+      console.warn('Default package banner init warning:', e);
     }
+
+    // Background Async Sync Operations
+    try { syncGlobalSettings(); } catch (e) { console.warn('syncGlobalSettings:', e); }
+    try { syncFunnelSettings(); } catch (e) { console.warn('syncFunnelSettings:', e); }
+    try { syncPublicServers(); } catch (e) { console.warn('syncPublicServers:', e); }
+    try { syncModalSettings(); } catch (e) { console.warn('syncModalSettings:', e); }
+    try { initPublicServerModal(); } catch (e) { console.warn('initPublicServerModal:', e); }
+    try { setupCopyButtons(); } catch (e) { console.warn('setupCopyButtons:', e); }
+    try { updateOverallProgress(); } catch (e) { console.warn('updateOverallProgress:', e); }
+    try { sendTelemetryLog({ event: 'page_view', path: window.location.pathname }); } catch (e) {}
 
     // Attach unified 3-step click handlers (Immediate synchronous direct link trigger!)
     for (let i = 1; i <= 3; i++) {
@@ -2691,6 +2883,7 @@ INSTRUCTIONS:
         if (dom.configModal) {
           dom.configModal.classList.add('hidden');
           dom.configModal.classList.remove('flex');
+          dom.configModal.style.display = '';
         }
       }, { capture: true });
     }
