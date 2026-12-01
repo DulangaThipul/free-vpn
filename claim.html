@@ -254,6 +254,42 @@
           </div>
         </div>
 
+        <!-- Inline Unlocked VPN Config Banner (Always visible once verification completes or restores) -->
+        <div id="unlocked-config-card" class="hidden mb-8 p-5 sm:p-6 rounded-3xl bg-emerald-950/30 border border-neon/60 shadow-xl neon-glow">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-neon/20 border border-neon/40 text-neon font-bold text-[11px] font-mono">
+                ✓ VERIFIED &amp; READY
+              </span>
+              <span id="inline-vpn-protocol-badge" class="px-2.5 py-0.5 rounded-full bg-surface-200 border border-emerald-800/60 text-emerald-300 font-mono font-bold text-[11px]">
+                VLESS / Trojan
+              </span>
+            </div>
+            <span id="inline-vpn-package-label" class="text-xs font-semibold text-zinc-300 font-mono">
+              Singapore Master Node
+            </span>
+          </div>
+
+          <h3 class="text-base sm:text-lg font-extrabold text-white mb-2">
+            🎉 Your Singapore VPN Configuration is Ready!
+          </h3>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <input type="text" readonly id="inline-vpn-config-raw" value="" class="flex-1 px-4 py-3 rounded-2xl bg-surface-100 border border-emerald-900/70 text-emerald-300 font-mono text-xs focus:outline-none select-all truncate">
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <button id="btn-inline-copy-config" type="button" class="px-4 py-3 rounded-2xl bg-neon hover:bg-emerald-400 text-black font-extrabold text-xs m3-btn flex items-center justify-center gap-1.5 cursor-pointer">
+                <span>📋 Copy Config</span>
+              </button>
+              <button id="btn-open-config-modal" type="button" class="px-4 py-3 rounded-2xl bg-surface-200 hover:bg-surface-300 text-white border border-emerald-700/60 font-bold text-xs m3-btn cursor-pointer">
+                <span>🔍 View Popup</span>
+              </button>
+              <button id="btn-reset-funnel" type="button" title="Reset steps & verify another package" class="px-3.5 py-3 rounded-2xl bg-surface-200 hover:bg-zinc-800 text-zinc-300 border border-zinc-700 font-bold text-xs m3-btn cursor-pointer">
+                <span>🔄 Reset</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- 3-Step Verification Grid (3 Steps, 3 Ads Total) -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
           

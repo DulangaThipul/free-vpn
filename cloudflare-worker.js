@@ -18,7 +18,7 @@ const MONGO_CONFIG = {
   collection: "settings",
   adminPin: "80664227",
   defaultRawConfig: "trojan://y9emfz6sx1orp6ka@dulangafree.legiongraphics.site:119/?security=tls&fp=ios&sni=dulangafree.zoom.us&type=tcp&headerType=none#LEGION-VPN%20Free%20All%20ISP",
-  defaultSgSteps: 100,
+  defaultSgSteps: 3,
   defaultPublicSteps: 10
 };
 
@@ -26,7 +26,7 @@ const MONGO_CONFIG = {
 let activeMasterConfig = {
   raw_config: MONGO_CONFIG.defaultRawConfig,
   protocol: "Trojan",
-  sg_steps: 100,
+  sg_steps: 3,
   public_steps: 10,
   updated_at: new Date().toISOString()
 };
@@ -201,8 +201,8 @@ const DEFAULT_GLOBAL_SETTINGS = {
   master_config: "trojan://y9emfz6sx1orp6ka@dulangafree.legiongraphics.site:119/?security=tls&fp=ios&sni=dulangafree.zoom.us&type=tcp&headerType=none#LEGION-VPN%20Free%20All%20ISP",
   raw_config: "trojan://y9emfz6sx1orp6ka@dulangafree.legiongraphics.site:119/?security=tls&fp=ios&sni=dulangafree.zoom.us&type=tcp&headerType=none#LEGION-VPN%20Free%20All%20ISP",
   protocol: "Trojan",
-  sg_steps: 1,
-  public_steps: 1,
+  sg_steps: 3,
+  public_steps: 10,
   packages: {
     dialog_social: { inStock: false, price: "Rs. 348" },
     dialog_tiktok: { inStock: false, price: "Rs. 297/wk" },
@@ -733,6 +733,130 @@ async function logAdminActivity(action, status, request, env, extra = {}) {
   return adminDoc;
 }
 
+function normalizeSgSteps(val) {
+  return (val === 1 || val === "1") ? 1 : 3;
+}
+
+function normalizePublicSteps(val) {
+  return (val === 1 || val === "1") ? 1 : 10;
+}
+
+/**
+ * Hydrate activeGlobalSettings, activeMasterConfig, activePublicServers, and activeModalSettings
+ * from Cloudflare KV and MongoDB Atlas before partial reads or writes.
+ */
+async function hydrateGlobalSettings(env) {
+  let hydrated = false;
+
+  if (env && env.LEGION_KV) {
+    try {
+      const [kvGlobal, kvMaster, kvServers, kvModal] = await Promise.all([
+        env.LEGION_KV.get("global_settings", "json").catch(() => null),
+        env.LEGION_KV.get("master_config", "json").catch(() => null),
+        env.LEGION_KV.get("public_servers", "json").catch(() => null),
+        env.LEGION_KV.get("modal_settings", "json").catch(() => null)
+      ]);
+
+      if (kvGlobal && typeof kvGlobal === "object") {
+        const mergedSg = kvGlobal.sg_steps !== undefined
+          ? normalizeSgSteps(kvGlobal.sg_steps)
+          : (kvMaster && kvMaster.sg_steps !== undefined ? normalizeSgSteps(kvMaster.sg_steps) : activeGlobalSettings.sg_steps);
+        const mergedPublic = kvGlobal.public_steps !== undefined
+          ? normalizePublicSteps(kvGlobal.public_steps)
+          : (kvMaster && kvMaster.public_steps !== undefined ? normalizePublicSteps(kvMaster.public_steps) : activeGlobalSettings.public_steps);
+
+        activeGlobalSettings = {
+          ...activeGlobalSettings,
+          ...kvGlobal,
+          sg_steps: mergedSg,
+          public_steps: mergedPublic,
+          public_servers: Array.isArray(kvGlobal.public_servers) && kvGlobal.public_servers.length > 0
+            ? normalizeServerModes(kvGlobal.public_servers)
+            : activeGlobalSettings.public_servers
+        };
+        hydrated = true;
+      }
+
+      if (kvMaster && typeof kvMaster === "object") {
+        if (kvMaster.raw_config && (!kvGlobal || !kvGlobal.master_config)) {
+          activeGlobalSettings.master_config = kvMaster.raw_config;
+          activeGlobalSettings.raw_config = kvMaster.raw_config;
+        }
+        if (kvMaster.sg_steps !== undefined && (!kvGlobal || kvGlobal.sg_steps === undefined)) {
+          activeGlobalSettings.sg_steps = normalizeSgSteps(kvMaster.sg_steps);
+        }
+        if (kvMaster.public_steps !== undefined && (!kvGlobal || kvGlobal.public_steps === undefined)) {
+          activeGlobalSettings.public_steps = normalizePublicSteps(kvMaster.public_steps);
+        }
+        hydrated = true;
+      }
+
+      if (Array.isArray(kvServers) && kvServers.length > 0 && (!kvGlobal || !kvGlobal.public_servers)) {
+        activeGlobalSettings.public_servers = normalizeServerModes(kvServers);
+        hydrated = true;
+      }
+
+      if (kvModal && typeof kvModal === "object" && (!kvGlobal || !kvGlobal.modal_settings)) {
+        activeGlobalSettings.modal_settings = { ...activeGlobalSettings.modal_settings, ...kvModal };
+        hydrated = true;
+      }
+    } catch (e) {
+      console.warn("hydrateGlobalSettings KV notice:", e);
+    }
+  }
+
+  if (!hydrated && env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) {
+    try {
+      const result = await fetchAtlasDataApi("findOne", {
+        collection: "settings",
+        filter: { _id: "global_settings" }
+      }, env);
+
+      if (result && result.document) {
+        const doc = result.document;
+        activeGlobalSettings = {
+          ...activeGlobalSettings,
+          ...doc,
+          packages: doc.packages || activeGlobalSettings.packages,
+          package_list: doc.package_list || (doc.packages ? mergePackagesWithMap(DEFAULT_PACKAGES, doc.packages) : activeGlobalSettings.package_list),
+          public_servers: Array.isArray(doc.public_servers) && doc.public_servers.length > 0
+            ? normalizeServerModes(doc.public_servers)
+            : normalizeServerModes(activeGlobalSettings.public_servers),
+          modal_settings: doc.modal_settings || activeGlobalSettings.modal_settings,
+          master_config: doc.master_config || doc.raw_config || activeGlobalSettings.master_config,
+          raw_config: doc.raw_config || doc.master_config || activeGlobalSettings.raw_config,
+          sg_steps: doc.sg_steps !== undefined ? normalizeSgSteps(doc.sg_steps) : activeGlobalSettings.sg_steps,
+          public_steps: doc.public_steps !== undefined ? normalizePublicSteps(doc.public_steps) : activeGlobalSettings.public_steps,
+          updated_at: doc.updated_at || activeGlobalSettings.updated_at
+        };
+      }
+    } catch (e) {
+      console.warn("hydrateGlobalSettings Atlas notice:", e);
+    }
+  }
+
+  activeMasterConfig.raw_config = activeGlobalSettings.master_config || activeGlobalSettings.raw_config || activeMasterConfig.raw_config;
+  activeMasterConfig.protocol = activeGlobalSettings.protocol || detectProtocol(activeMasterConfig.raw_config);
+  activeMasterConfig.sg_steps = normalizeSgSteps(activeGlobalSettings.sg_steps);
+  activeMasterConfig.public_steps = normalizePublicSteps(activeGlobalSettings.public_steps);
+  activePublicServers = normalizeServerModes(activeGlobalSettings.public_servers || activePublicServers);
+  activeModalSettings = activeGlobalSettings.modal_settings || activeModalSettings;
+}
+
+async function persistGlobalSettingsToKV(env) {
+  if (!env || !env.LEGION_KV) return;
+  try {
+    await Promise.all([
+      env.LEGION_KV.put("global_settings", JSON.stringify(activeGlobalSettings)),
+      env.LEGION_KV.put("master_config", JSON.stringify(activeMasterConfig)),
+      env.LEGION_KV.put("public_servers", JSON.stringify(activeGlobalSettings.public_servers || activePublicServers)),
+      env.LEGION_KV.put("modal_settings", JSON.stringify(activeGlobalSettings.modal_settings || activeModalSettings))
+    ]);
+  } catch (e) {
+    console.warn("persistGlobalSettingsToKV notice:", e);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const corsHeaders = {
@@ -787,80 +911,14 @@ export default {
         });
       }
 
-      // 1. Check Cloudflare KV
-      if (env && env.LEGION_KV) {
-        try {
-          const kvSettings = await env.LEGION_KV.get("global_settings", "json");
-          if (kvSettings && typeof kvSettings === "object") {
-            activeGlobalSettings = { ...activeGlobalSettings, ...kvSettings };
-            return new Response(JSON.stringify({
-              success: true,
-              settings: activeGlobalSettings,
-              data: activeGlobalSettings,
-              source: "cloudflare_kv"
-            }), {
-              status: 200,
-              headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
-          }
-        } catch (e) {}
-      }
+      // Hydrate from KV & MongoDB Atlas first so global_settings & master_config never drift
+      await hydrateGlobalSettings(env);
 
-      // 2. Fetch from MongoDB Atlas collection "settings" (_id: "global_settings")
-      if (env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) {
-        try {
-          const result = await fetchAtlasDataApi("findOne", {
-            collection: "settings",
-            filter: { _id: "global_settings" }
-          }, env);
-
-          if (result && result.document) {
-            const doc = result.document;
-            activeGlobalSettings = {
-              ...activeGlobalSettings,
-              ...doc,
-              packages: doc.packages || activeGlobalSettings.packages,
-              package_list: doc.package_list || (doc.packages ? mergePackagesWithMap(DEFAULT_PACKAGES, doc.packages) : activeGlobalSettings.package_list),
-              public_servers: Array.isArray(doc.public_servers) && doc.public_servers.length > 0 ? normalizeServerModes(doc.public_servers) : normalizeServerModes(activeGlobalSettings.public_servers),
-              modal_settings: doc.modal_settings || activeGlobalSettings.modal_settings,
-              master_config: doc.master_config || doc.raw_config || activeGlobalSettings.master_config,
-              raw_config: doc.raw_config || doc.master_config || activeGlobalSettings.raw_config,
-              sg_steps: doc.sg_steps !== undefined ? doc.sg_steps : activeGlobalSettings.sg_steps,
-              public_steps: doc.public_steps !== undefined ? doc.public_steps : activeGlobalSettings.public_steps,
-              updated_at: doc.updated_at || new Date().toISOString()
-            };
-            activeMasterConfig.raw_config = activeGlobalSettings.master_config;
-            activeMasterConfig.sg_steps = activeGlobalSettings.sg_steps;
-            activeMasterConfig.public_steps = activeGlobalSettings.public_steps;
-            activePublicServers = activeGlobalSettings.public_servers;
-            activeModalSettings = activeGlobalSettings.modal_settings;
-
-            return new Response(JSON.stringify({
-              success: true,
-              settings: activeGlobalSettings,
-              data: activeGlobalSettings,
-              source: "mongodb_atlas"
-            }), {
-              status: 200,
-              headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
-          }
-        } catch (e) {
-          console.warn("Atlas findOne global_settings notice:", e.message);
-        }
-      }
-
-      if (Array.isArray(activePublicServers) && activePublicServers.length > 0) {
-        activeGlobalSettings.public_servers = activePublicServers;
-      }
-      if (activeModalSettings && typeof activeModalSettings === "object") {
-        activeGlobalSettings.modal_settings = { ...activeGlobalSettings.modal_settings, ...activeModalSettings };
-      }
       return new Response(JSON.stringify({
         success: true,
         settings: activeGlobalSettings,
         data: activeGlobalSettings,
-        source: "edge_runtime"
+        source: (env && env.LEGION_KV) ? "cloudflare_kv" : ((env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) ? "mongodb_atlas" : "edge_runtime")
       }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" }
@@ -905,6 +963,9 @@ export default {
           });
         }
 
+        // Hydrate existing persisted state before merging partial updates
+        await hydrateGlobalSettings(env);
+
         const now = new Date().toISOString();
         const updateFields = {
           updated_at: now
@@ -924,13 +985,13 @@ export default {
 
         if (body.sg_steps !== undefined) {
           const s = parseInt(body.sg_steps, 10);
-          updateFields.sg_steps = (s === 1) ? 1 : 100;
+          updateFields.sg_steps = normalizeSgSteps(s);
           activeGlobalSettings.sg_steps = updateFields.sg_steps;
           activeMasterConfig.sg_steps = updateFields.sg_steps;
         }
         if (body.public_steps !== undefined) {
           const p = parseInt(body.public_steps, 10);
-          updateFields.public_steps = (p === 1) ? 1 : 10;
+          updateFields.public_steps = normalizePublicSteps(p);
           activeGlobalSettings.public_steps = updateFields.public_steps;
           activeMasterConfig.public_steps = updateFields.public_steps;
         }
@@ -966,15 +1027,9 @@ export default {
         }
 
         activeGlobalSettings.updated_at = now;
+        activeMasterConfig.updated_at = now;
 
-        if (env && env.LEGION_KV) {
-          try {
-            await env.LEGION_KV.put("global_settings", JSON.stringify(activeGlobalSettings));
-            await env.LEGION_KV.put("master_config", JSON.stringify(activeMasterConfig));
-            await env.LEGION_KV.put("public_servers", JSON.stringify(activeGlobalSettings.public_servers));
-            await env.LEGION_KV.put("modal_settings", JSON.stringify(activeGlobalSettings.modal_settings));
-          } catch (e) {}
-        }
+        await persistGlobalSettingsToKV(env);
 
         let atlasPersisted = false;
         if (env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) {
@@ -1025,11 +1080,12 @@ export default {
           headers: { ...corsHeaders, "Content-Type": "application/json" }
         });
       }
+      await hydrateGlobalSettings(env);
       return new Response(JSON.stringify({
         success: true,
         packages: activeGlobalSettings.packages,
         package_list: activeGlobalSettings.package_list,
-        source: "edge_runtime"
+        source: (env && env.LEGION_KV) ? "cloudflare_kv" : "edge_runtime"
       }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" }
@@ -1061,6 +1117,7 @@ export default {
           });
         }
 
+        await hydrateGlobalSettings(env);
         const now = new Date().toISOString();
         const incomingPkgs = body.packages || body.package_list || (Array.isArray(body) ? body : null);
         let pkgMap = {};
@@ -1077,6 +1134,8 @@ export default {
         activeGlobalSettings.packages = pkgMap;
         activeGlobalSettings.package_list = pkgList;
         activeGlobalSettings.updated_at = now;
+
+        await persistGlobalSettingsToKV(env);
 
         let atlasPersisted = false;
         if (env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) {
@@ -1140,107 +1199,27 @@ export default {
       const normKey = pkgParam ? normalizePackageKey(pkgParam) : "";
       const matchedPkg = ISP_SNI_MAP[normKey];
 
-      // Check Cloudflare KV if bound
-      if (env && env.LEGION_KV) {
-        try {
-          const kvVal = await env.LEGION_KV.get("master_config", "json");
-          if (kvVal && kvVal.raw_config) {
-            const raw = kvVal.raw_config;
-            const finalConfig = pkgParam ? injectPackageSni(raw, pkgParam) : raw;
-            const detected = detectProtocol(finalConfig);
-            const sgSteps = (kvVal.sg_steps === 1) ? 1 : 100;
-            const publicSteps = (kvVal.public_steps === 1) ? 1 : 10;
-            activeMasterConfig.sg_steps = sgSteps;
-            activeMasterConfig.public_steps = publicSteps;
-            return new Response(JSON.stringify({
-              success: true,
-              config: finalConfig,
-              protocol: detected,
-              sg_steps: sgSteps,
-              public_steps: publicSteps,
-              raw_master_config: raw,
-              package: normKey || undefined,
-              sni: matchedPkg ? matchedPkg.sni : undefined,
-              tag: matchedPkg ? matchedPkg.tag : undefined,
-              updated_at: kvVal.updated_at || null,
-              source: "kv"
-            }), {
-              status: 200,
-              headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
-          }
-        } catch (e) {
-          console.warn("KV read error:", e);
-        }
-      }
+      // Hydrate unified state from KV & MongoDB Atlas so /config and /global-settings always match
+      await hydrateGlobalSettings(env);
 
-      // Query MongoDB Atlas Data API if configured
-      if (env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) {
-        try {
-          let result = await fetchAtlasDataApi("findOne", {
-            collection: "settings",
-            filter: { _id: "global_settings" }
-          }, env);
-
-          if (!result || !result.document || (!result.document.raw_config && !result.document.master_config)) {
-            result = await fetchAtlasDataApi("findOne", {
-              collection: "settings",
-              filter: { _id: "master_config" }
-            }, env);
-          }
-
-          if (result && result.document && (result.document.raw_config || result.document.master_config)) {
-            const doc = result.document;
-            const raw = doc.master_config || doc.raw_config;
-            const sgSteps = (doc.sg_steps === 1) ? 1 : (doc.sg_steps !== undefined ? doc.sg_steps : (activeMasterConfig.sg_steps || 100));
-            const publicSteps = (doc.public_steps === 1) ? 1 : (doc.public_steps !== undefined ? doc.public_steps : (activeMasterConfig.public_steps || 10));
-            activeMasterConfig = {
-              raw_config: raw,
-              protocol: doc.protocol || detectProtocol(raw),
-              sg_steps: sgSteps,
-              public_steps: publicSteps,
-              updated_at: doc.updated_at || new Date().toISOString()
-            };
-            const finalConfig = pkgParam ? injectPackageSni(raw, pkgParam) : raw;
-            const detected = detectProtocol(finalConfig);
-            return new Response(JSON.stringify({
-              success: true,
-              config: finalConfig,
-              protocol: detected,
-              sg_steps: sgSteps,
-              public_steps: publicSteps,
-              raw_master_config: raw,
-              package: normKey || undefined,
-              sni: matchedPkg ? matchedPkg.sni : undefined,
-              tag: matchedPkg ? matchedPkg.tag : undefined,
-              updated_at: doc.updated_at || null,
-              source: "mongodb_atlas"
-            }), {
-              status: 200,
-              headers: { ...corsHeaders, "Content-Type": "application/json" }
-            });
-          }
-        } catch (err) {
-          console.warn("Atlas Data API findOne notice:", err.message);
-        }
-      }
-
-      // Return Active Config
-      const raw = activeMasterConfig.raw_config;
+      const raw = activeGlobalSettings.master_config || activeGlobalSettings.raw_config || activeMasterConfig.raw_config;
       const finalConfig = pkgParam ? injectPackageSni(raw, pkgParam) : raw;
       const detected = detectProtocol(finalConfig);
+      const sgSteps = normalizeSgSteps(activeGlobalSettings.sg_steps);
+      const publicSteps = normalizePublicSteps(activeGlobalSettings.public_steps);
+
       return new Response(JSON.stringify({
         success: true,
         config: finalConfig,
         protocol: detected,
-        sg_steps: activeMasterConfig.sg_steps || 100,
-        public_steps: activeMasterConfig.public_steps || 10,
+        sg_steps: sgSteps,
+        public_steps: publicSteps,
         raw_master_config: raw,
         package: normKey || undefined,
         sni: matchedPkg ? matchedPkg.sni : undefined,
         tag: matchedPkg ? matchedPkg.tag : undefined,
-        updated_at: activeMasterConfig.updated_at,
-        source: "edge_runtime"
+        updated_at: activeMasterConfig.updated_at || activeGlobalSettings.updated_at || null,
+        source: (env && env.LEGION_KV) ? "kv" : ((env && (env.MONGODB_DATA_API_URL || env.MONGODB_API_KEY)) ? "mongodb_atlas" : "edge_runtime")
       }), {
         status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" }
@@ -1293,6 +1272,9 @@ export default {
           });
         }
 
+        // Hydrate existing KV / Atlas settings before modifying master_config or funnel steps
+        await hydrateGlobalSettings(env);
+
         const now = new Date().toISOString();
         let protocol = activeMasterConfig.protocol;
 
@@ -1300,24 +1282,26 @@ export default {
           protocol = detectProtocol(rawConfig);
           activeMasterConfig.raw_config = rawConfig;
           activeMasterConfig.protocol = protocol;
+          activeGlobalSettings.master_config = rawConfig;
+          activeGlobalSettings.raw_config = rawConfig;
+          activeGlobalSettings.protocol = protocol;
         }
 
         if (sgSteps !== undefined) {
-          activeMasterConfig.sg_steps = (sgSteps === 1) ? 1 : 100;
+          const normSg = normalizeSgSteps(sgSteps);
+          activeMasterConfig.sg_steps = normSg;
+          activeGlobalSettings.sg_steps = normSg;
         }
         if (publicSteps !== undefined) {
-          activeMasterConfig.public_steps = (publicSteps === 1) ? 1 : 10;
+          const normPub = normalizePublicSteps(publicSteps);
+          activeMasterConfig.public_steps = normPub;
+          activeGlobalSettings.public_steps = normPub;
         }
         activeMasterConfig.updated_at = now;
+        activeGlobalSettings.updated_at = now;
 
-        // Persist to Cloudflare KV if bound
-        if (env && env.LEGION_KV) {
-          try {
-            await env.LEGION_KV.put("master_config", JSON.stringify(activeMasterConfig));
-          } catch (e) {
-            console.warn("KV put error:", e);
-          }
-        }
+        // Persist BOTH master_config and global_settings atomically to Cloudflare KV
+        await persistGlobalSettingsToKV(env);
 
         // Persist to MongoDB Atlas Data API if configured
         let atlasPersisted = false;
@@ -1505,18 +1489,15 @@ export default {
           });
         }
 
+        await hydrateGlobalSettings(env);
         const servers = normalizeServerModes(rawServers);
         const now = new Date().toISOString();
         activePublicServers = servers;
         activeGlobalSettings.public_servers = servers;
         activeGlobalSettings.updated_at = now;
 
-        // KV
-        if (env && env.LEGION_KV) {
-          try {
-            await env.LEGION_KV.put("public_servers", JSON.stringify(servers));
-          } catch (e) {}
-        }
+        // KV (preserve all other settings like sg_steps)
+        await persistGlobalSettingsToKV(env);
 
         // MongoDB Atlas Data API
         let atlasPersisted = false;
@@ -1677,15 +1658,14 @@ export default {
           });
         }
 
+        await hydrateGlobalSettings(env);
         const now = new Date().toISOString();
         activeModalSettings = { ...activeModalSettings, ...newSettings };
+        activeGlobalSettings.modal_settings = activeModalSettings;
+        activeGlobalSettings.updated_at = now;
 
-        // KV
-        if (env && env.LEGION_KV) {
-          try {
-            await env.LEGION_KV.put("modal_settings", JSON.stringify(activeModalSettings));
-          } catch (e) {}
-        }
+        // KV (preserve all other settings like sg_steps)
+        await persistGlobalSettingsToKV(env);
 
         // MongoDB Atlas Data API
         let atlasPersisted = false;
@@ -1792,8 +1772,9 @@ export default {
           });
         }
 
-        const isInstantSgMode = (activeMasterConfig.sg_steps === 1);
-        const requiredSteps = isInstantSgMode ? 1 : (parseInt(env && env.REQUIRED_STEPS, 10) || 9);
+        await hydrateGlobalSettings(env);
+        const isInstantSgMode = (normalizeSgSteps(activeMasterConfig.sg_steps) === 1);
+        const requiredSteps = isInstantSgMode ? 1 : (parseInt(env && env.REQUIRED_STEPS, 10) || 3);
         if (stepsCompleted < requiredSteps) {
           return new Response(JSON.stringify({
             success: false,
@@ -1859,18 +1840,18 @@ export default {
         };
 
         // Log successful node claim in visitor_logs
-        const totalAdsDone = isInstantSgMode ? 1 : 100;
+        const totalAdsDone = isInstantSgMode ? 1 : 3;
         const progressSummary = isInstantSgMode 
           ? "1/1 Ad Verified (Instant Claimed)" 
-          : "100/100 Ads Verified (Claimed)";
+          : "3/3 Ads Verified (Claimed)";
 
         await logVisitorActivity({
           event: "node_claimed",
           userEmail: userEmail,
           packageId: packageId,
           packageTitle: matchedPkg ? matchedPkg.name : "Singapore Master Node",
-          step: isInstantSgMode ? 1 : 9,
-          stepsCompleted: isInstantSgMode ? 1 : 9,
+          step: isInstantSgMode ? 1 : 3,
+          stepsCompleted: isInstantSgMode ? 1 : 3,
           totalAdsVerified: totalAdsDone,
           progressSummary: progressSummary,
           details: `Session ${sessionCode} (${deliveredProtocol})`

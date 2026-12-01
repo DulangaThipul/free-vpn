@@ -26,35 +26,20 @@ window.LEGION_CONFIG = {
     // Primary Smartlink applied across sequential verification steps & back-trap fallback
     SMARTLINK_URL: "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
 
-    // Step Ad Click Quotas for the 9-Step 100-Ad Engine
-    // Steps 1, 2, 3, 4, 6, 7, 8 = 10 clicks each (70 total)
-    // Steps 5 & 9 (Boss Milestones) = 15 clicks each (30 total)
-    // Grand Total = 100 Ad Interactions
+    // Step Ad Click Quotas for the 3-Step 3-Ad Engine
     STEP_QUOTAS: {
-      1: 10,
-      2: 10,
-      3: 10,
-      4: 10,
-      5: 15,
-      6: 10,
-      7: 10,
-      8: 10,
-      9: 15
+      1: 1,
+      2: 1,
+      3: 1
     },
     // Ad Verification Funnel Settings (Toggled by Admin Panel)
-    // Options: Standard (100 / 10) vs Instant 1-Step (1)
-    SG_STEPS: 100,
+    // Options: Standard (3 Ads / 10 Ads) vs Instant 1-Step (1)
+    SG_STEPS: 3,
     PUBLIC_STEPS: 10,
-    TOTAL_ADS_REQUIRED: 100,
+    TOTAL_ADS_REQUIRED: 3,
 
-    // 9-Step Sequential Direct Smartlinks
+    // 3-Step Sequential Direct Smartlinks
     DIRECT_LINKS: [
-      "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
-      "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
-      "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
-      "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
-      "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
-      "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
       "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
       "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816",
       "https://ardance.org/4/a17425dfbc3bcf392107aeae62ecb816"
